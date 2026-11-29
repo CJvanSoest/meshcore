@@ -22,8 +22,8 @@
   <rect width="800" height="484" fill="#1A1B26" rx="6"/>
   <rect x="0.5" y="0.5" width="799" height="483" fill="none" stroke="#24283B" rx="6"/>
 
-  <text x="24" y="38" class="title">Bluetooth pairing: recover from a time out</text>
-  <text x="24" y="58" class="sub">Do this after clearing the old pairing on both sides (see the guide)</text>
+  <text x="24" y="38" class="title">Bluetooth pairing: recover from a time out (part 2)</text>
+  <text x="24" y="58" class="sub">After clearing the old pairing on both sides (part 1 of the guide)</text>
 
   <!-- ── Phone (iPhone, MeshCore app) ── -->
   <rect x="40" y="84" width="200" height="364" rx="26" fill="#0E141B" stroke="#414868" stroke-width="3"/>
@@ -69,8 +69,8 @@
   <text x="352" y="281" text-anchor="middle" class="num">2</text>
   <text x="388" y="248" class="step">Start the app again</text>
   <text x="388" y="272" class="body">Open MeshCore from the home screen.</text>
-  <text x="388" y="292" class="body">Keep the Tanmatsu close, Bluetooth on,</text>
-  <text x="388" y="312" class="body">and the badge on MeshCore 3.8.3 or newer.</text>
+  <text x="388" y="292" class="body">If it starts connecting, tap Cancel.</text>
+  <text x="388" y="312" class="body">Keep the Tanmatsu close, Bluetooth on.</text>
   <rect x="716" y="246" width="36" height="36" rx="9" fill="#7AA2F7"/>
   <text x="734" y="271" text-anchor="middle" fill="#1A1B26" font-size="12" font-weight="700" fill-opacity="1">MC</text>
 
@@ -81,7 +81,7 @@
   <circle cx="352" cy="416" r="20" fill="#FAA61A"/>
   <text x="352" y="423" text-anchor="middle" class="num">3</text>
   <text x="388" y="388" class="step">Connect to the Tanmatsu</text>
-  <text x="388" y="412" class="body">Tap Connect and pick your Tanmatsu.</text>
+  <text x="388" y="412" class="body">Tap Connect BLE, pick your Tanmatsu.</text>
   <text x="388" y="432" class="body">Enter the 6-digit pairing code from</text>
   <text x="388" y="452" class="body">Settings &gt; Bluetooth (default 000000).</text>
   <rect x="716" y="396" width="40" height="40" rx="10" fill="#9ECE6A"/>
