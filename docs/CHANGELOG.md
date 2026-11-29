@@ -20,6 +20,8 @@ If a section for a release is missing from this file when running
 of merged PR titles since the previous tag.
 
 ## [Unreleased]
+### Added
+- **Bluetooth pairing guide** — [docs/guides/Bluetooth-Pairing.md](guides/Bluetooth-Pairing.md) explains pairing, clearing bonds and recovering from a time out, with a step by step picture.
 
 ## [3.8.3] - 2026-11-29
 ### Changed

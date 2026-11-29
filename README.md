@@ -61,6 +61,7 @@ Everything beyond this page lives in [`docs/`](docs/README.md).
 | [Settings / NVS](docs/reference/Settings-NVS.md) | Persistent keys, defaults, regulatory tables |
 | [GPS sources](docs/features/GPS-Sources.md) | The four input paths and how to wire them |
 | [Maps](docs/features/Maps.md) · [Sounds](docs/features/Sounds.md) · [SD layout](docs/reference/SD-Card-Layout.md) | Feature detail |
+| [Bluetooth pairing](docs/guides/Bluetooth-Pairing.md) | Pair the phone app, clear bonds, recover from a time out |
 | [C6 radio](docs/reference/C6-Radio.md) · [Build / Deploy](docs/guides/Build-Deploy.md) | Hardware and toolchain |
 
 ## Contributing
