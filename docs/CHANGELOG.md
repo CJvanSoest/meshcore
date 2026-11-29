@@ -21,6 +21,11 @@ of merged PR titles since the previous tag.
 
 ## [Unreleased]
 
+## [3.8.2] - 2026-11-29
+### Fixed
+- **DM unread badge** — the `DM n` badge stayed lit after opening and reading the active conversation from the DM inbox; the pinned active conversation skipped `dm_select_target`, which is what clears the unread count, so it now clears it directly (PR #104).
+- **Compose cursor** — pressing space did not move the cursor in the DM and channel input; trailing spaces are now counted when measuring the typed text (PR #104).
+
 ## [3.8.1] - 2026-11-23
 ### Fixed
 - **SD card and Sounds** — the SD card never mounted on v3.8.0, so history fell back to the internal FAT store and the Sounds list stayed empty (every slot showed `(missing #N)`); `sdmmc_host_init` failed with 0x105 because ESP-Hosted already owns the SDMMC controller, and `mount_sd()` now reuses it and powers the SD LDO (PR #103).
