@@ -27,33 +27,50 @@ recover when pairing fails with a time out or **"Encryption is insufficient"**.
 3. Enter the pairing code when the phone asks for it. The app shows the
    connection and your contacts.
 
-## It fails: clear the pairing and start fresh
+## It fails: two parts
 
-A phone and a badge must agree on the bond. If one side forgot it and the other
-did not, the phone connects but cannot encrypt, and the app shows
-**"Failed to fetch device info … Encryption is insufficient"** or a time out.
-Clear both sides, then pair again.
+Pairing goes wrong when the phone and the badge disagree about the bond: one
+side forgot it and the other did not. The phone then connects but cannot
+encrypt, and the app shows **"Failed to fetch device info … Encryption is
+insufficient"** or a time out.
 
-1. **Phone:** open the Bluetooth settings, tap the info icon next to the
-   Tanmatsu and choose **Forget This Device** (on Android: Unpair).
-2. **Tanmatsu:** **Settings → Bluetooth → Paired devices**, move to
+Work through both parts in order. Do **part 1 only when the phone says
+"Encryption is insufficient"** or the badge shows a bond the phone no longer
+has. If pairing already worked once and the app only times out, skip to part 2.
+
+> **Do not clear a working pairing.** Once pairing has succeeded, leave the
+> bond on both sides. Clearing it and pairing again is what causes most of the
+> time outs.
+
+### Part 1: remove the old pairing on both sides
+
+1. **Tanmatsu:** **Settings → Bluetooth → Paired devices**, move to
    **Clear all bonds** and press Enter **twice** (the second press confirms).
    The list must be empty afterwards.
-3. Continue with the three steps below.
+2. **Phone:** open the Bluetooth settings, tap the info icon next to the
+   Tanmatsu and choose **Forget This Device** (on Android: Unpair).
+
+Both sides must be cleared. Clearing only one side brings the same error back.
+
+### Part 2: pair again and recover from a time out
 
 <p><img src="../../assets/screenshots/guide-ble-pairing-recovery.svg" width="640" alt="The phone app shows a pairing time out; close the app, start it again, connect to the Tanmatsu"></p>
 
 The banner in the picture is illustrative; the wording differs per app version.
 
-1. **Close the app completely.** Swipe up from the bottom edge and hold to open
-   the app switcher, then swipe the MeshCore card up. Going to the home screen
-   only is not enough.
-2. **Start the app again.** Keep the Tanmatsu close and Bluetooth on.
-3. **Connect to the Tanmatsu** and enter the pairing code.
+1. **Pair.** Open the MeshCore app, tap connect, pick your Tanmatsu and enter
+   the pairing code.
+2. **If the app times out, close it completely.** Swipe up from the bottom edge
+   and hold to open the app switcher, then swipe the MeshCore card up. Going to
+   the home screen only is not enough.
+3. **Start the app again.** Keep the Tanmatsu close and Bluetooth on. If the
+   app starts a connection by itself, tap **Cancel** on it.
+4. **Connect to the Tanmatsu** (**Connect BLE**) and it works. Do not forget the
+   device again on the phone, and do not clear the bonds on the badge.
 
 The first attempt after clearing can still time out. That is the phone app
-holding on to the old state; closing and restarting the app once more fixes it,
-and later connections work without errors.
+holding on to the old state; one restart fixes it, and later connections work
+without errors.
 
 ## Still not working
 
