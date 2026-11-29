@@ -14,8 +14,16 @@ CONFIG_BT_NIMBLE_TRANSPORT_UART=n
 # prompts the user to type it. LTKs are bonded so the second pairing
 # is silent. See VIEW_BLE_PAIR for the display side.
 CONFIG_BT_NIMBLE_SM_SC=y
+# ESP-IDF 6 defaults the SMP crypto to TinyCrypt; with it the passkey rounds pass but
+# the badge fails the final DHKey check (SM error 0x0B), so iPhone pairing never
+# completes. Use mbedTLS like the IDF 5 builds did.
+CONFIG_BT_SMP_CRYPTO_STACK_TINYCRYPT=n
+CONFIG_BT_SMP_CRYPTO_STACK_MBEDTLS=y
+CONFIG_BT_NIMBLE_CRYPTO_STACK_MBEDTLS=y
 CONFIG_BT_NIMBLE_SM_LEGACY=n
 CONFIG_BT_NIMBLE_NVS_PERSIST=y
+# Default 3 left stale bonds crowding out new pairings; clearing them was broken on IDF 6.
+CONFIG_BT_NIMBLE_MAX_BONDS=8
 # Companion opcode dispatch runs inline on the NimBLE host task, and some
 # handlers (e.g. contact enumeration) have large stack frames. The IDF default
 # (~4 KB) overflowed on GET_CONTACTS; give it headroom so companion handlers

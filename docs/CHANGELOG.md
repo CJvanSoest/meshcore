@@ -21,6 +21,15 @@ of merged PR titles since the previous tag.
 
 ## [Unreleased]
 
+## [3.8.3] - 2026-11-29
+### Changed
+- **Bluetooth bond limit** — the badge now remembers up to 8 paired phones instead of 3, so old pairings crowd out new ones less quickly.
+
+### Fixed
+- **Bluetooth pairing** — pairing with the phone app failed with "Encryption is insufficient" since the ESP-IDF 6 build (v3.8.0); the passkey was accepted but the badge rejected the final key check (SMP error 0x0B), because ESP-IDF 6 switched the pairing crypto to TinyCrypt. The pairing crypto is mbedTLS again (PR #105).
+- **Clear all bonds** — Settings, Bluetooth, Paired devices never removed any bond on the ESP-IDF 6 build, because `ble_gap_unpair` refuses to run while advertising; advertising is now paused during the clear (PR #105).
+- **Pairing after a forgotten device** — a phone that pairs again while the badge still holds an old bond is now accepted by dropping the stale bond instead of being ignored (PR #105).
+
 ## [3.8.2] - 2026-11-29
 ### Fixed
 - **DM unread badge** — the `DM n` badge stayed lit after opening and reading the active conversation from the DM inbox; the pinned active conversation skipped `dm_select_target`, which is what clears the unread count, so it now clears it directly (PR #104).
