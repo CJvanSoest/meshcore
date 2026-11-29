@@ -267,6 +267,23 @@ static int gap_event(struct ble_gap_event* event, void* arg) {
             break;
         }
 
+        case BLE_GAP_EVENT_REPEAT_PAIRING: {
+            // The peer started pairing while we still hold a bond for it (phone
+            // forgot the device, new phone with the same address, or a bond left
+            // over from an older build). Returning 0 makes NimBLE ignore the
+            // request, so pairing fails and the phone only reports "encryption
+            // insufficient". Drop the stale bond and let the pairing retry.
+            struct ble_gap_conn_desc desc;
+            int                      rc = ble_gap_conn_find(event->repeat_pairing.conn_handle, &desc);
+            if (rc == 0) {
+                int drc = ble_store_util_delete_peer(&desc.peer_id_addr);
+                ESP_LOGW(TAG, "repeat pairing: dropped stale bond rc=%d, retrying", drc);
+            } else {
+                ESP_LOGW(TAG, "repeat pairing: conn_find rc=%d, retrying", rc);
+            }
+            return BLE_GAP_REPEAT_PAIRING_RETRY;
+        }
+
         case BLE_GAP_EVENT_SUBSCRIBE:
             ESP_LOGI(TAG, "subscribe handle=%u cur_notify=%d", event->subscribe.attr_handle,
                      event->subscribe.cur_notify);
@@ -340,10 +357,25 @@ void ble_companion_clear_bonds(void) {
         ESP_LOGW(TAG, "clear_bonds enumerate rc=%d", rc);
         return;
     }
+    // ESP-IDF 6 NimBLE: ble_gap_unpair() returns BLE_HS_EBUSY while advertising
+    // is active (it must edit the resolving list), and we advertise forever, so
+    // every unpair failed and the bonds never went away. Stop advertising first
+    // and restart it afterwards.
+    int arc = ble_gap_adv_stop();
+    if (arc != 0 && arc != BLE_HS_EALREADY) ESP_LOGW(TAG, "clear_bonds adv_stop rc=%d", arc);
+    s_advertising = false;
+    int failed    = 0;
     for (int i = 0; i < n; i++) {
         rc = ble_gap_unpair(&addrs[i]);
         ESP_LOGI(TAG, "unpair peer %d rc=%d", i, rc);
+        if (rc != 0) failed++;
     }
+    if (failed) {
+        // Last resort: wipe the whole bond store (RAM + NVS).
+        int crc = ble_store_clear();
+        ESP_LOGW(TAG, "unpair failed for %d peer(s); ble_store_clear rc=%d", failed, crc);
+    }
+    if (s_active_conn == BLE_CONN_INVALID) advertise();  // otherwise the disconnect handler restarts it
 }
 
 // ── Public init ────────────────────────────────────────────────────────────
