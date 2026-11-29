@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Bluetooth pairing recovery: the phone app times out while pairing, then
+     three steps that fix it (close the app, start it again, connect to the
+     Tanmatsu). The error banner is illustrative; the "Failed to fetch device
+     info" wording on the second line is what the app shows for
+     "Encryption is insufficient". Tokyo Night palette like the other mock-ups. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="484" viewBox="0 0 800 484">
+  <defs>
+    <style type="text/css"><![CDATA[
+      text { font-family: 'Helvetica Neue', Arial, sans-serif; }
+      .title { fill: #C0CAF5; font-size: 20px; font-weight: 700; }
+      .sub   { fill: #565F89; font-size: 13px; }
+      .step  { fill: #C0CAF5; font-size: 16px; font-weight: 700; }
+      .body  { fill: #A9B1D6; font-size: 13px; }
+      .num   { fill: #1A1B26; font-size: 18px; font-weight: 700; }
+    ]]></style>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#FAA61A"/>
+    </marker>
+  </defs>
+
+  <rect width="800" height="484" fill="#1A1B26" rx="6"/>
+  <rect x="0.5" y="0.5" width="799" height="483" fill="none" stroke="#24283B" rx="6"/>
+
+  <text x="24" y="38" class="title">Bluetooth pairing: recover from a time out</text>
+  <text x="24" y="58" class="sub">Do this after clearing the old pairing on both sides (see the guide)</text>
+
+  <!-- ── Phone (iPhone, MeshCore app) ── -->
+  <rect x="40" y="84" width="200" height="364" rx="26" fill="#0E141B" stroke="#414868" stroke-width="3"/>
+  <rect x="54" y="100" width="172" height="332" rx="14" fill="#10131A"/>
+  <!-- status bar + notch -->
+  <rect x="112" y="104" width="56" height="10" rx="5" fill="#24283B"/>
+  <!-- app header -->
+  <rect x="54" y="120" width="172" height="46" fill="#1F2937"/>
+  <text x="64" y="142" fill="#FFFFFF" font-size="16">MeshCore</text>
+  <text x="64" y="158" fill="#C0CAF5" font-size="11">Connecting…</text>
+  <circle cx="190" cy="143" r="5" fill="#C0CAF5"/>
+  <circle cx="208" cy="143" r="5" fill="#C0CAF5"/>
+  <!-- empty state -->
+  <rect x="116" y="232" width="48" height="48" rx="12" fill="#6B7280"/>
+  <rect x="127" y="244" width="26" height="18" rx="3" fill="none" stroke="#E5E7EB" stroke-width="2"/>
+  <text x="140" y="304" text-anchor="middle" fill="#C0CAF5" font-size="13" font-weight="700">No Chats</text>
+  <!-- error banner -->
+  <rect x="58" y="352" width="164" height="64" rx="10" fill="#F43F35"/>
+  <text x="68" y="372" fill="#FFFFFF" font-size="12" font-weight="700">Pairing timed out</text>
+  <text x="68" y="388" fill="#FFFFFF" font-size="10">You may need to forget this</text>
+  <text x="68" y="401" fill="#FFFFFF" font-size="10">device and try pairing again.</text>
+
+  <!-- ── Arrow from phone to steps ── -->
+  <path d="M252 266 L300 266" stroke="#FAA61A" stroke-width="3" fill="none" marker-end="url(#arrow)"/>
+
+  <!-- ── Step 1 ── -->
+  <rect x="312" y="84" width="464" height="104" rx="10" fill="#24283B"/>
+  <circle cx="352" cy="136" r="20" fill="#FAA61A"/>
+  <text x="352" y="143" text-anchor="middle" class="num">1</text>
+  <text x="388" y="116" class="step">Close the app completely</text>
+  <text x="388" y="140" class="body">Swipe up from the bottom edge and</text>
+  <text x="388" y="160" class="body">hold, then swipe the MeshCore card</text>
+  <text x="388" y="180" class="body">up. The home screen is not enough.</text>
+  <!-- app-switcher glyph -->
+  <rect x="716" y="104" width="36" height="52" rx="6" fill="none" stroke="#9ECE6A" stroke-width="2.5"/>
+  <path d="M734 144 L734 114 M726 122 L734 113 L742 122" stroke="#9ECE6A" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <path d="M544 192 L544 212" stroke="#FAA61A" stroke-width="3" fill="none" marker-end="url(#arrow)"/>
+
+  <!-- ── Step 2 ── -->
+  <rect x="312" y="216" width="464" height="116" rx="10" fill="#24283B"/>
+  <circle cx="352" cy="274" r="20" fill="#FAA61A"/>
+  <text x="352" y="281" text-anchor="middle" class="num">2</text>
+  <text x="388" y="248" class="step">Start the app again</text>
+  <text x="388" y="272" class="body">Open MeshCore from the home screen.</text>
+  <text x="388" y="292" class="body">Keep the Tanmatsu close, Bluetooth on,</text>
+  <text x="388" y="312" class="body">and the badge on MeshCore 3.8.3 or newer.</text>
+  <rect x="716" y="246" width="36" height="36" rx="9" fill="#7AA2F7"/>
+  <text x="734" y="271" text-anchor="middle" fill="#1A1B26" font-size="12" font-weight="700" fill-opacity="1">MC</text>
+
+  <path d="M544 336 L544 356" stroke="#FAA61A" stroke-width="3" fill="none" marker-end="url(#arrow)"/>
+
+  <!-- ── Step 3 ── -->
+  <rect x="312" y="360" width="464" height="112" rx="10" fill="#24283B"/>
+  <circle cx="352" cy="416" r="20" fill="#FAA61A"/>
+  <text x="352" y="423" text-anchor="middle" class="num">3</text>
+  <text x="388" y="388" class="step">Connect to the Tanmatsu</text>
+  <text x="388" y="412" class="body">Tap Connect and pick your Tanmatsu.</text>
+  <text x="388" y="432" class="body">Enter the 6-digit pairing code from</text>
+  <text x="388" y="452" class="body">Settings &gt; Bluetooth (default 000000).</text>
+  <rect x="716" y="396" width="40" height="40" rx="10" fill="#9ECE6A"/>
+  <path d="M726 417 L734 425 L747 408" stroke="#1A1B26" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
