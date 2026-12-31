@@ -22,6 +22,9 @@
 // the mirror always tracks NVS.
 bool backup_write(void);
 
+// True once a passphrase has been set, so the mirror is written sealed.
+bool backup_has_passphrase(void);
+
 // Restore channels + contacts from the SD backup into NVS.
 //   force == false : auto path — only restores when NVS looks wiped (just the
 //                    Public channel + zero contacts). Avoids resurrecting items

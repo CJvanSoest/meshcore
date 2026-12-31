@@ -38,9 +38,12 @@ static backup_data_t sample(void) {
     for (int i = 0; i < BACKUP_SEED_LEN; i++) d.identity_seed[i] = (uint8_t)(0x5A ^ i);
     d.radio_len = 12;
     for (int i = 0; i < d.radio_len; i++) d.radio[i] = (uint8_t)(i + 100);
-    d.have_location = 1;
-    d.lat_e6        = 52371234;
-    d.lon_e6        = 4894560;
+    d.have_location    = 1;
+    d.lat_e6           = 52371234;
+    d.lon_e6           = 4894560;
+    // version-3 tail
+    d.have_history_key = 1;
+    for (int i = 0; i < BACKUP_SEED_LEN; i++) d.history_key[i] = (uint8_t)(0xC3 ^ i);
     return d;
 }
 
@@ -68,6 +71,8 @@ static void test_roundtrip(void) {
     CHECK(memcmp(got.identity_seed, d.identity_seed, BACKUP_SEED_LEN) == 0, "identity seed byte-exact");
     CHECK(got.radio_len == 12 && memcmp(got.radio, d.radio, 12) == 0, "radio blob survives");
     CHECK(got.have_location == 1 && got.lat_e6 == 52371234 && got.lon_e6 == 4894560, "location survives");
+    CHECK(got.have_history_key == 1 && memcmp(got.history_key, d.history_key, BACKUP_SEED_LEN) == 0,
+          "chat key survives byte-exact");
 }
 
 // A version-1 file (channels + contacts, no tail) must still decode, with the

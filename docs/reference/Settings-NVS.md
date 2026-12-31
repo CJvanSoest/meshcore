@@ -37,6 +37,12 @@ shared with the launcher for `owner_name`).
 |---|---|---|
 | `seal` | blob | Derived backup key, salt and iteration count. The passphrase is not stored. |
 
+### `mc_hist` namespace (`history.c`)
+
+| Key | Type | Purpose |
+|---|---|---|
+| `key` | blob (32) | Random chat-log key, created on first use. |
+
 ### `system` namespace (shared with launcher)
 
 | Key | Type | Purpose |

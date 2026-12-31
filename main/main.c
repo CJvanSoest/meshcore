@@ -361,8 +361,9 @@ void app_main(void) {
         int restored = backup_restore(false);
         if (restored > 0) DIAG(COL_GREEN, "  restored %d item(s) from SD backup", restored);
         if (restored == BACKUP_LOCKED) {
-            history_hold_unreadable(true);
             DIAG(COL_YELLOW, "  encrypted backup: restore it in Toolbox > Storage");
+        } else if (backup_has_passphrase()) {
+            backup_write();  // make sure the sealed copy holds the current keys
         }
     }
     // sounds_init runs before the SD mount, so its first sounds_refresh_list()

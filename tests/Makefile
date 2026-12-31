@@ -64,7 +64,7 @@ SRC_TRACE       = ../components/mc_proto/trace.c
 
 .PHONY: all test clean
 
-all: test_ed25519 test_gps_nmea test_companion_protocol test_region_limits test_meshcore_packet test_mc_crypto test_meshcore_payloads test_region_lookup test_gps_parser_edge test_integration_message test_mc_crypto_dm test_advert_sign test_diag_decode test_trace test_channel_share test_backup test_special_table test_mc_seal
+all: test_ed25519 test_gps_nmea test_companion_protocol test_region_limits test_meshcore_packet test_mc_crypto test_meshcore_payloads test_region_lookup test_gps_parser_edge test_integration_message test_mc_crypto_dm test_advert_sign test_diag_decode test_trace test_channel_share test_backup test_special_table test_mc_seal test_mc_record
 
 # Now links the self-contained vendored orlp/ed25519 (no libmbedcrypto).
 # -Wno-error: the ref10 sources are third-party and not held to our -Werror bar.
@@ -170,9 +170,9 @@ test_channel_share: test_channel_share.c ../components/mc_domain/channel_share.c
 test_backup: test_backup.c ../components/mc_domain/backup_codec.c
 	$(CC) $(CFLAGS) -I../components/mc_domain -o $@ $^
 
-# Chat-log record geometry + trim math (issue #85). Pure-C, no libs. Guards the
-# on-disk record size and the drop-oldest-until-under-cap decision that bounds
-# the internal FAT store, so a wrong pad or off-by-one can't silently evict the
+# Chat-log trim math (issue #85). Pure-C, no libs. Guards the
+# drop-oldest-until-under-cap decision that bounds
+# the internal FAT store, so an off-by-one cannot silently evict the
 # newest messages.
 test_history_trim: test_history_trim.c ../components/mc_domain/history_trim.c
 	$(CC) $(CFLAGS) -I../components/mc_domain -o $@ $^
@@ -182,11 +182,15 @@ test_history_trim: test_history_trim.c ../components/mc_domain/history_trim.c
 test_mc_aes: test_mc_aes.c $(AES_LIB)
 	$(CC) $(CFLAGS) -Wno-error -o $@ $^
 
+# Chat-log record formats MCR1 (read) and MCR2.
+test_mc_record: test_mc_record.c ../components/mc_crypto/mc_record.c $(AES_LIB)
+	$(CC) $(CFLAGS) -Wno-error -I../components/mc_crypto -o $@ $^ $(LDLIBS)
+
 # Sealed SD backup envelope (PBKDF2 + AES-256-GCM via PSA).
 test_mc_seal: test_mc_seal.c ../components/mc_crypto/mc_seal.c
 	$(CC) $(CFLAGS) -I../components/mc_crypto -o $@ $^ $(LDLIBS)
 
-test: test_ed25519 test_gps_nmea test_companion_protocol test_region_limits test_meshcore_packet test_mc_crypto test_meshcore_payloads test_region_lookup test_gps_parser_edge test_integration_message test_mc_crypto_dm test_advert_sign test_diag_decode test_trace test_channel_share test_backup test_special_table test_history_trim test_mc_aes test_mc_seal
+test: test_ed25519 test_gps_nmea test_companion_protocol test_region_limits test_meshcore_packet test_mc_crypto test_meshcore_payloads test_region_lookup test_gps_parser_edge test_integration_message test_mc_crypto_dm test_advert_sign test_diag_decode test_trace test_channel_share test_backup test_special_table test_history_trim test_mc_aes test_mc_seal test_mc_record
 	./test_ed25519
 	./test_gps_nmea
 	./test_companion_protocol
@@ -207,6 +211,7 @@ test: test_ed25519 test_gps_nmea test_companion_protocol test_region_limits test
 	./test_history_trim
 	./test_mc_aes
 	./test_mc_seal
+	./test_mc_record
 
 clean:
-	rm -f test_ed25519 test_gps_nmea test_companion_protocol test_region_limits test_meshcore_packet test_mc_crypto test_meshcore_payloads test_region_lookup test_gps_parser_edge test_integration_message test_mc_crypto_dm test_advert_sign test_diag_decode test_trace test_channel_share test_backup test_special_table test_history_trim test_mc_aes test_mc_seal
+	rm -f test_ed25519 test_gps_nmea test_companion_protocol test_region_limits test_meshcore_packet test_mc_crypto test_meshcore_payloads test_region_lookup test_gps_parser_edge test_integration_message test_mc_crypto_dm test_advert_sign test_diag_decode test_trace test_channel_share test_backup test_special_table test_history_trim test_mc_aes test_mc_seal test_mc_record
