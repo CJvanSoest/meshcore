@@ -119,44 +119,45 @@ app_view_t current_view = VIEW_HOME;
 
 // ── App state (definitions for externs declared in ui_state.h) ───────────────
 #include "ui_state.h"
-int       selected                    = 0;
-bool      edit_mode                   = false;
-bool      dirty                       = false;
-bool      lora_ready                  = false;
-bool      c6_available                = false;
-bool      time_from_nvs               = false;
-bool      qr_overlay_active           = false;
-qr_mode_t qr_overlay_mode             = QR_MODE_CONTACT;
-int       qr_channel_idx              = -1;
+int             selected                    = 0;
+bool            edit_mode                   = false;
+bool            dirty                       = false;
+bool            lora_ready                  = false;
+bool            c6_available                = false;
+bool            time_from_nvs               = false;
+bool            qr_overlay_active           = false;
+qr_mode_t       qr_overlay_mode             = QR_MODE_CONTACT;
+int             qr_channel_idx              = -1;
 // Shared text-edit scratch for FIELD_OWNER / FIELD_ADV_NAME / FIELD_REGION_SCOPE
 // and the channel-add field (which can hold a pasted meshcore:// channel link).
-char      field_edit_buf[128]         = {0};
-int       field_edit_len              = 0;
-bool      field_editing_text          = false;
-int       settings_scroll             = 0;
-int       home_cursor                 = 0;  // VIEW_HOME tile-grid focus (0..HOME_TILE_COUNT-1)
-int       about_scroll                = 0;  // VIEW_ABOUT vertical scroll offset (px)
-bool      qr_from_home                = false;
-bool      qr_from_channel             = false;
-char      toast_text[64]              = {0};
-uint32_t  toast_duration_ms           = 2000;
-uint32_t  toast_start_ms              = 0;
-bool      settings_category_list_mode = true;  // start in list when entering Settings
-int       settings_category_cursor    = 0;
-int       settings_category_active    = 0;
-int       toolbox_cursor              = 0;
-int       toolbox_log_scroll          = 0;
-bool      toolbox_log_paused          = false;
-bool      toolbox_log_dissect         = false;
-int       toolbox_log_cursor          = 0;
-bool      toolbox_log_detail          = false;
-int       toolbox_coverage_cursor     = 0;
-int       toolbox_storage_cursor      = 0;
-int       toolbox_storage_detail      = -1;
-int       toolbox_storage_sub         = 0;
-bool      toolbox_storage_confirm     = false;
-int       ble_devices_cursor          = 0;
-bool      ble_devices_confirm         = false;
+char            field_edit_buf[128]         = {0};
+int             field_edit_len              = 0;
+bool            field_editing_text          = false;
+int             settings_scroll             = 0;
+int             home_cursor                 = 0;  // VIEW_HOME tile-grid focus (0..HOME_TILE_COUNT-1)
+int             about_scroll                = 0;  // VIEW_ABOUT vertical scroll offset (px)
+bool            qr_from_home                = false;
+bool            qr_from_channel             = false;
+char            toast_text[64]              = {0};
+uint32_t        toast_duration_ms           = 2000;
+uint32_t        toast_start_ms              = 0;
+bool            settings_category_list_mode = true;  // start in list when entering Settings
+int             settings_category_cursor    = 0;
+int             settings_category_active    = 0;
+int             toolbox_cursor              = 0;
+int             toolbox_log_scroll          = 0;
+bool            toolbox_log_paused          = false;
+bool            toolbox_log_dissect         = false;
+int             toolbox_log_cursor          = 0;
+bool            toolbox_log_detail          = false;
+int             toolbox_coverage_cursor     = 0;
+int             toolbox_storage_cursor      = 0;
+int             toolbox_storage_detail      = -1;
+int             toolbox_storage_sub         = 0;
+bool            toolbox_storage_confirm     = false;
+backup_prompt_t backup_prompt               = BP_OFF;
+int             ble_devices_cursor          = 0;
+bool            ble_devices_confirm         = false;
 
 // Display blanking: F3 (yellow square) toggles the MIPI backlight off so
 // the badge is silent in the pocket while keyboard input + chat LEDs remain
@@ -359,6 +360,10 @@ void app_main(void) {
     if (history_is_ready()) {
         int restored = backup_restore(false);
         if (restored > 0) DIAG(COL_GREEN, "  restored %d item(s) from SD backup", restored);
+        if (restored == BACKUP_LOCKED) {
+            history_hold_unreadable(true);
+            DIAG(COL_YELLOW, "  encrypted backup: restore it in Toolbox > Storage");
+        }
     }
     // sounds_init runs before the SD mount, so its first sounds_refresh_list()
     // sees no files. Re-scan now that /sd is live so the Settings UI shows the

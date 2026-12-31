@@ -104,6 +104,22 @@ the corruption and only the bad records (and everything after them) are
 lost on the next load. This is intentional — we avoid destroying readable
 history on a single bit flip.
 
+## Config backup
+
+`backup.bin` mirrors channels, contacts, radio settings and location
+(`backup-<unix>.bin` are the copies a factory reset leaves behind).
+
+- **With a passphrase** (Toolbox, Storage, Backup): the file is sealed with
+  AES-256-GCM, key from PBKDF2-HMAC-SHA256, and also holds the identity seed.
+  Layout in `components/mc_crypto/mc_seal.h`.
+- **Without one**: plaintext, including private-channel secrets. The identity
+  seed is left out.
+
+After an NVS wipe a sealed file is left untouched until you restore it with the
+passphrase. A lost passphrase cannot be recovered. Anyone holding the card can
+guess offline, so use several random words. Older plaintext copies stay on the
+card until you delete them.
+
 ## Coverage-test logs (Toolbox)
 
 The Toolbox coverage test writes one **plaintext CSV per session** under

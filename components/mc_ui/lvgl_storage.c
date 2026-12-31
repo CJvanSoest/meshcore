@@ -11,6 +11,8 @@
 #include "channels.h"
 #include "contacts.h"
 #include "esp_heap_caps.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "history.h"
 #include "identity.h"
 #include "locfs.h"
@@ -31,6 +33,7 @@
 static const char* const storage_actions[STORAGE_ACTION_COUNT] = {
     "Backup now",
     "Restore from backup",
+    "Set backup passphrase",
     "Factory reset (backup first)",
 };
 
@@ -361,6 +364,27 @@ static void render_storage_detail_backup(lv_obj_t* scr, int w) {
     snprintf(line, sizeof(line), "Last backup: %s", bdate);
     add_label(scr, x, y, TXT_BODY, backup_exists() ? COL_GREEN : COL_PAGER_TEXT, line);
     y += TXT_BODY + 12;
+
+    // Result of the last action. Toast popups are only drawn on the map view.
+    if (toast_text[0] && (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS) - toast_start_ms < 5000) {
+        add_label(scr, x, y, TXT_BODY, COL_PAGER_ACCENT, toast_text);
+        y += TXT_BODY + 8;
+    }
+
+    if (backup_prompt != BP_OFF) {
+        const char* ask = backup_prompt == BP_NEW       ? "New passphrase (12+ characters):"
+                          : backup_prompt == BP_CONFIRM ? "Type it again:"
+                                                        : "Passphrase of the backup:";
+        add_label(scr, x, y, TXT_BODY, COL_PAGER_TEXT, ask);
+        y     += TXT_BODY + 8;
+        int n  = field_edit_len < 40 ? field_edit_len : 40;
+        snprintf(line, sizeof(line), "%.*s_  (%d)", n, "****************************************", field_edit_len);
+        add_label(scr, x, y, TXT_BODY, COL_PAGER_ACCENT, line);
+        y += TXT_BODY + 12;
+        add_label(scr, x, y, TXT_SMALL, COL_HINT,
+                  "Enter = ok   red X = cancel. A lost passphrase cannot be recovered.");
+        return;
+    }
 
     if (toolbox_storage_sub < 0) toolbox_storage_sub = 0;
     if (toolbox_storage_sub >= STORAGE_ACTION_COUNT) toolbox_storage_sub = STORAGE_ACTION_COUNT - 1;

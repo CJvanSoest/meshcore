@@ -21,7 +21,11 @@ of merged PR titles since the previous tag.
 
 ## [Unreleased]
 ### Added
+- **Encrypted SD backup** — set a passphrase under Toolbox, Storage, Backup to seal the backup with AES-256-GCM; after an NVS wipe the passphrase restores it.
 - **Bluetooth pairing guide** — [docs/guides/Bluetooth-Pairing.md](guides/Bluetooth-Pairing.md) explains pairing, clearing bonds and recovering from a time out, with a step by step picture.
+
+### Security
+- **Identity seed on SD** — the backup no longer contains the identity seed unless it is encrypted. Without a passphrase, an NVS wipe now gives the badge a new identity. Older plaintext backups on the card are not removed.
 
 ## [3.8.3] - 2026-11-29
 ### Changed

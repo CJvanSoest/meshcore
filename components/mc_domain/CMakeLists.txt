@@ -25,6 +25,7 @@ idf_component_register(
         freertos
     PRIV_REQUIRES
         mc_io
+        mc_crypto
         vendor
         nvs_flash
         mbedtls

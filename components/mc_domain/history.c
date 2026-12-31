@@ -53,6 +53,7 @@ static SemaphoreHandle_t s_mutex       = NULL;
 static sdmmc_card_t*     s_card        = NULL;
 static bool              s_on_internal = false;  // true when using locfd, not SD
 static bool              s_floor_hit   = false;  // rate-limit the "store full" warning
+static bool              s_hold        = false;  // keep unreadable logs (restore pending)
 
 // Base directory + the dm/ subdir built once at init, so the same code path
 // serves SD ("/sd/meshcore") and the internal FAT store ("/locfd/meshcore").
@@ -159,9 +160,17 @@ void history_init(const uint8_t prv_key[32]) {
     mkdir(s_dm_dir, 0775);
     mkdir(s_ch_dir, 0775);
 
-    mc_hmac_sha256(prv_key, 32, (const uint8_t*)"mc-history-v1", 13, s_key);
+    history_rekey(prv_key);
 
     s_ready = true;
+}
+
+void history_rekey(const uint8_t prv_key[32]) {
+    mc_hmac_sha256(prv_key, 32, (const uint8_t*)"mc-history-v1", 13, s_key);
+}
+
+void history_hold_unreadable(bool hold) {
+    s_hold = hold;
 }
 
 const char* history_root(void) {
@@ -369,6 +378,13 @@ static void load_impl(const char* path, history_ring_add_fn add) {
         good_end = ftell(f);
     }
     fclose(f);
+
+    // An encrypted backup still has to be restored: these logs may belong to
+    // the identity inside it, so touch nothing.
+    if (fatal && s_hold) {
+        xSemaphoreGive(s_mutex);
+        return;
+    }
 
     // Self-heal: a file that cannot be parsed at all (likely written with a
     // previous identity key) blocks all future loads. Wipe it so the next

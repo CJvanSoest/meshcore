@@ -4,6 +4,7 @@ idf_component_register(
     SRCS
         "mc_crypto.c"
         "mc_crypto_dm.c"
+        "mc_seal.c"
     INCLUDE_DIRS
         "."
     REQUIRES
