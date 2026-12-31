@@ -16,6 +16,10 @@ typedef void (*history_ring_add_fn)(const char* text, bool is_mine);
 // on-disk layout. Idempotent; safe to call once at boot. locfs_init() must run
 // first so the internal-store fallback is available.
 void history_init(const uint8_t prv_key[32]);
+// Re-derive the log key after the identity changed (backup restore).
+void history_rekey(const uint8_t prv_key[32]);
+// While set, logs that fail to decrypt are kept instead of removed or trimmed.
+void history_hold_unreadable(bool hold);
 
 // "off" | "ok" (SD) | "int" (internal FAT store) | "no-sd" | "err"
 const char* history_status(void);

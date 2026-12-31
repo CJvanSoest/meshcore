@@ -844,6 +844,63 @@ static int storage_sub_count(void) {
     }
 }
 
+static void toast(const char* msg) {
+    snprintf(toast_text, sizeof(toast_text), "%s", msg);
+    toast_start_ms = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
+}
+
+static void backup_prompt_open(backup_prompt_t mode) {
+    backup_prompt     = mode;
+    field_edit_len    = 0;
+    field_edit_buf[0] = '\0';
+}
+
+static void backup_prompt_close(void) {
+    memset(field_edit_buf, 0, sizeof(field_edit_buf));  // do not leave the passphrase around
+    field_edit_len = 0;
+    backup_prompt  = BP_OFF;
+}
+
+// Enter in the passphrase prompt. An empty entry is ignored, which also absorbs
+// an Enter that arrives as both a navigation and a keyboard event.
+static void backup_prompt_commit(void) {
+    static char first[sizeof(field_edit_buf)];
+    if (field_edit_len == 0) return;
+
+    if (backup_prompt == BP_NEW) {
+        if (field_edit_len < BACKUP_PASS_MIN) {
+            toast("Use at least 12 characters");
+            return;
+        }
+        memcpy(first, field_edit_buf, sizeof(first));
+        backup_prompt_open(BP_CONFIRM);
+        return;
+    }
+    if (backup_prompt == BP_CONFIRM && strcmp(first, field_edit_buf) != 0) {
+        toast("Passphrases differ, start again");
+        memset(first, 0, sizeof(first));
+        backup_prompt_open(BP_NEW);
+        return;
+    }
+
+    toast("Working, this takes a moment...");
+    render();  // key derivation blocks the UI task
+    if (backup_prompt == BP_CONFIRM) {
+        backup_pass_result_t r = backup_set_passphrase(field_edit_buf);
+        toast(r == BACKUP_PASS_OK       ? "Encrypted backup written"
+              : r == BACKUP_PASS_LOCKED ? "Restore the old backup first"
+                                        : "Could not set passphrase");
+        memset(first, 0, sizeof(first));
+    } else {
+        int n = backup_restore_passphrase(field_edit_buf);
+        if (n >= 0) {
+            esp_restart();  // reload identity, chats and radio settings
+        }
+        toast(n == BACKUP_LOCKED ? "Wrong passphrase" : "Restore failed");
+    }
+    backup_prompt_close();
+}
+
 // Execute the armed Storage Viewer action. Which action depends on the open
 // detail view + the sub-cursor. Feedback is a toast; the view re-reads live rows.
 static void storage_run_action(void) {
@@ -856,13 +913,20 @@ static void storage_run_action(void) {
             }
             case 1: {  // Restore from backup (manual force-merge)
                 int n = backup_restore(true);
+                if (n == BACKUP_LOCKED) {
+                    backup_prompt_open(BP_RESTORE);
+                    return;
+                }
                 if (n < 0)
                     snprintf(toast_text, sizeof(toast_text), "No backup on SD");
                 else
                     snprintf(toast_text, sizeof(toast_text), "Restored %d item(s)", n);
                 break;
             }
-            case 2:  // Factory reset (backup first) then reboot
+            case 2:  // Set or change the passphrase
+                backup_prompt_open(BP_NEW);
+                return;
+            case 3:  // Factory reset (backup first) then reboot
                 backup_factory_reset();
                 esp_restart();  // no return
                 break;
@@ -1194,6 +1258,14 @@ static void channel_commit_add(void) {
 static void nav_about(uint32_t key);  // defined below, near key_about
 
 void handle_nav(uint32_t key) {
+    if (backup_prompt != BP_OFF) {  // modal: red X cancels, Enter commits
+        if (key == BSP_INPUT_NAVIGATION_KEY_F1)
+            backup_prompt_close();
+        else if (key == BSP_INPUT_NAVIGATION_KEY_RETURN)
+            backup_prompt_commit();
+        return;
+    }
+
     if (qr_overlay_active) {
         // Overlay swallows all nav keys; the red X (F1) dismisses it. ESC is no
         // longer a back key in submenus.
@@ -1629,6 +1701,18 @@ static int insert_altgr_utf8(char* buf, int* len, int maxlen, const char* utf8) 
 }
 
 void handle_key(char c, const char* utf8) {
+    if (backup_prompt != BP_OFF) {  // ASCII only, so it can be retyped anywhere
+        if (c == '\r' || c == '\n') {
+            backup_prompt_commit();
+        } else if (c == 127 || c == 8) {
+            if (field_edit_len > 0) field_edit_buf[--field_edit_len] = '\0';
+        } else if (c >= 32 && c < 127 && field_edit_len < (int)sizeof(field_edit_buf) - 1) {
+            field_edit_buf[field_edit_len++] = c;
+            field_edit_buf[field_edit_len]   = '\0';
+        }
+        return;
+    }
+
     if (c == 27) {
         // Keyboard ESC exits only from the home tile-grid. In every submenu /
         // modal it does nothing — the physical red X (F1) is the single back

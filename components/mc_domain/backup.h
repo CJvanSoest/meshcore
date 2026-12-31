@@ -7,10 +7,10 @@
 // private-channel secrets (random keys that live nowhere else). This module
 // keeps a copy on the SD card so a wipe is survivable.
 //
-// The backup is intentionally NOT encrypted with the identity key: that key
-// also lives in NVS, so it would be gone after the very wipe this protects
-// against. v1 stores plaintext on the card; encrypting with a chip-unique eFuse
-// key (survives NVS erase) is future hardening.
+// The backup cannot use the identity key: that key also lives in NVS, so it
+// would be gone after the very wipe this protects against. With a passphrase
+// set the file is sealed (mc_seal.h) and holds the identity seed. Without one it
+// is plaintext, including private-channel secrets, but never the seed.
 
 #pragma once
 
@@ -27,8 +27,27 @@ bool backup_write(void);
 //                    Public channel + zero contacts). Avoids resurrecting items
 //                    the user deliberately deleted. Returns 0 when it skips.
 //   force == true  : manual path (Toolbox) — always merges the backup in.
-// Returns the number of items applied, or -1 on error / no backup.
+// Returns the number of items applied, -1 on error / no backup, or
+// BACKUP_LOCKED when the file is sealed and the stored key does not open it.
 int backup_restore(bool force);
+
+#define BACKUP_LOCKED   (-2)
+#define BACKUP_PASS_MIN 12
+
+// Restore a sealed backup after an NVS wipe (or from another badge) and keep
+// the derived key for later writes. Same return values as backup_restore;
+// BACKUP_LOCKED means the passphrase is wrong. Takes seconds.
+int backup_restore_passphrase(const char* pass);
+
+typedef enum {
+    BACKUP_PASS_OK,
+    BACKUP_PASS_TOO_SHORT,
+    BACKUP_PASS_LOCKED,  // an unrestored sealed backup exists
+    BACKUP_PASS_FAILED,
+} backup_pass_result_t;
+
+// Set or change the passphrase and rewrite the backup sealed. Takes seconds.
+backup_pass_result_t backup_set_passphrase(const char* pass);
 
 // True if a non-empty /sd/meshcore/backup.bin exists.
 bool backup_exists(void);

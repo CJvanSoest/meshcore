@@ -152,7 +152,16 @@ extern bool ble_devices_confirm;  // armed: next Enter runs Clear bonds
 
 // Number of actions in the Storage Viewer's Backup detail (Backup / Restore /
 // Factory-reset). Shared so input.c can bound its cursor to the same count.
-#define STORAGE_ACTION_COUNT 3
+#define STORAGE_ACTION_COUNT 4
+
+// Passphrase entry inside the Backup detail; the text is in field_edit_buf.
+typedef enum {
+    BP_OFF = 0,
+    BP_NEW,      // choose a passphrase
+    BP_CONFIRM,  // type it again
+    BP_RESTORE,  // unlock a sealed backup
+} backup_prompt_t;
+extern backup_prompt_t backup_prompt;
 
 // Storage Viewer drill-down categories (see toolbox_storage_detail). Kept here so
 // both the renderer (lvgl_settings.c) and the input handlers (input.c) agree on the set.

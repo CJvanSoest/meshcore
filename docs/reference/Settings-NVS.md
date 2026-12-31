@@ -31,6 +31,12 @@ shared with the launcher for `owner_name`).
 > key names (`lora.freq`, `lora.country`, …); the `lora.` prefix is logical,
 > not a separate namespace.
 
+### `mc_bkp` namespace (`backup.c`)
+
+| Key | Type | Purpose |
+|---|---|---|
+| `seal` | blob | Derived backup key, salt and iteration count. The passphrase is not stored. |
+
 ### `system` namespace (shared with launcher)
 
 | Key | Type | Purpose |

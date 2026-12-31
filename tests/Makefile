@@ -64,7 +64,7 @@ SRC_TRACE       = ../components/mc_proto/trace.c
 
 .PHONY: all test clean
 
-all: test_ed25519 test_gps_nmea test_companion_protocol test_region_limits test_meshcore_packet test_mc_crypto test_meshcore_payloads test_region_lookup test_gps_parser_edge test_integration_message test_mc_crypto_dm test_advert_sign test_diag_decode test_trace test_channel_share test_backup test_special_table
+all: test_ed25519 test_gps_nmea test_companion_protocol test_region_limits test_meshcore_packet test_mc_crypto test_meshcore_payloads test_region_lookup test_gps_parser_edge test_integration_message test_mc_crypto_dm test_advert_sign test_diag_decode test_trace test_channel_share test_backup test_special_table test_mc_seal
 
 # Now links the self-contained vendored orlp/ed25519 (no libmbedcrypto).
 # -Wno-error: the ref10 sources are third-party and not held to our -Werror bar.
@@ -182,7 +182,11 @@ test_history_trim: test_history_trim.c ../components/mc_domain/history_trim.c
 test_mc_aes: test_mc_aes.c $(AES_LIB)
 	$(CC) $(CFLAGS) -Wno-error -o $@ $^
 
-test: test_ed25519 test_gps_nmea test_companion_protocol test_region_limits test_meshcore_packet test_mc_crypto test_meshcore_payloads test_region_lookup test_gps_parser_edge test_integration_message test_mc_crypto_dm test_advert_sign test_diag_decode test_trace test_channel_share test_backup test_special_table test_history_trim test_mc_aes
+# Sealed SD backup envelope (PBKDF2 + AES-256-GCM via PSA).
+test_mc_seal: test_mc_seal.c ../components/mc_crypto/mc_seal.c
+	$(CC) $(CFLAGS) -I../components/mc_crypto -o $@ $^ $(LDLIBS)
+
+test: test_ed25519 test_gps_nmea test_companion_protocol test_region_limits test_meshcore_packet test_mc_crypto test_meshcore_payloads test_region_lookup test_gps_parser_edge test_integration_message test_mc_crypto_dm test_advert_sign test_diag_decode test_trace test_channel_share test_backup test_special_table test_history_trim test_mc_aes test_mc_seal
 	./test_ed25519
 	./test_gps_nmea
 	./test_companion_protocol
@@ -202,6 +206,7 @@ test: test_ed25519 test_gps_nmea test_companion_protocol test_region_limits test
 	./test_special_table
 	./test_history_trim
 	./test_mc_aes
+	./test_mc_seal
 
 clean:
-	rm -f test_ed25519 test_gps_nmea test_companion_protocol test_region_limits test_meshcore_packet test_mc_crypto test_meshcore_payloads test_region_lookup test_gps_parser_edge test_integration_message test_mc_crypto_dm test_advert_sign test_diag_decode test_trace test_channel_share test_backup test_special_table test_history_trim test_mc_aes
+	rm -f test_ed25519 test_gps_nmea test_companion_protocol test_region_limits test_meshcore_packet test_mc_crypto test_meshcore_payloads test_region_lookup test_gps_parser_edge test_integration_message test_mc_crypto_dm test_advert_sign test_diag_decode test_trace test_channel_share test_backup test_special_table test_history_trim test_mc_aes test_mc_seal
