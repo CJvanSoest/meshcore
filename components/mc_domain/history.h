@@ -18,8 +18,9 @@ typedef void (*history_ring_add_fn)(const char* text, bool is_mine);
 void history_init(const uint8_t prv_key[32]);
 // Re-derive the log key after the identity changed (backup restore).
 void history_rekey(const uint8_t prv_key[32]);
-// While set, logs that fail to decrypt are kept instead of removed or trimmed.
-void history_hold_unreadable(bool hold);
+// The random chat-log key, for the sealed backup.
+bool history_export_key(uint8_t out[32]);
+bool history_import_key(const uint8_t key[32]);
 
 // "off" | "ok" (SD) | "int" (internal FAT store) | "no-sd" | "err"
 const char* history_status(void);

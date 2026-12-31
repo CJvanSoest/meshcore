@@ -22,6 +22,10 @@ of merged PR titles since the previous tag.
 ## [Unreleased]
 ### Added
 - **Encrypted SD backup** — set a passphrase under Toolbox, Storage, Backup to seal the backup with AES-256-GCM; after an NVS wipe the passphrase restores it.
+
+### Changed
+- **Chat history encryption** — new messages use AES-256-GCM with a random key of their own instead of one derived from the identity. Older messages stay readable. Do not downgrade: older versions remove logs that hold new messages. After an NVS wipe new messages are only readable again after restoring an encrypted backup.
+- **Unreadable chat records** — a record that cannot be decrypted is now skipped and kept instead of removing the log.
 - **Bluetooth pairing guide** — [docs/guides/Bluetooth-Pairing.md](guides/Bluetooth-Pairing.md) explains pairing, clearing bonds and recovering from a time out, with a step by step picture.
 
 ### Security

@@ -139,9 +139,10 @@ static void snapshot(backup_data_t* d) {
         memcpy(d->radio, &lora_cfg, sizeof(lora_cfg));
         d->radio_len = (uint8_t)sizeof(lora_cfg);
     }
-    d->lat_e6        = gps_lat_e6;
-    d->lon_e6        = gps_lon_e6;
-    d->have_location = gps_position_valid ? 1 : 0;
+    d->have_history_key = history_export_key(d->history_key) ? 1 : 0;
+    d->lat_e6           = gps_lat_e6;
+    d->lon_e6           = gps_lon_e6;
+    d->have_location    = gps_position_valid ? 1 : 0;
 }
 
 // BACKUP_MAX_BYTES is ~3 KB after the 40-contact / 19-channel bump. Keep this
@@ -153,8 +154,10 @@ static bool write_file(const char* path, backup_data_t* d) {
     seal_key_t k;
     bool       sealed = load_key(&k);
     if (!sealed) {
-        d->have_identity = 0;
+        d->have_identity    = 0;
+        d->have_history_key = 0;
         memset(d->identity_seed, 0, sizeof(d->identity_seed));
+        memset(d->history_key, 0, sizeof(d->history_key));
     }
     uint8_t* plain = heap_caps_malloc(BACKUP_MAX_BYTES, MALLOC_CAP_SPIRAM);
     uint8_t* out   = heap_caps_malloc(SEALED_MAX, MALLOC_CAP_SPIRAM);
@@ -190,6 +193,11 @@ static bool write_mirror(void) {
     if (ok) ESP_LOGI(TAG, "mirror updated: %d channel(s), %d contact(s)", d->n_channels, d->n_contacts);
     heap_caps_free(d);
     return ok;
+}
+
+bool backup_has_passphrase(void) {
+    seal_key_t k;
+    return load_key(&k);
 }
 
 bool backup_write(void) {
@@ -358,6 +366,9 @@ static int apply(const backup_data_t* d, bool force) {
             applied++;
         }
     }
+    if (d->have_history_key) {
+        if (history_import_key(d->history_key)) applied++;
+    }
     if (d->radio_len == sizeof(lora_cfg)) {
         memcpy(&lora_cfg, d->radio, sizeof(lora_cfg));
         save_lora_to_nvs();
@@ -371,7 +382,6 @@ static int apply(const backup_data_t* d, bool force) {
         applied++;
     }
 
-    history_hold_unreadable(false);
     ESP_LOGI(TAG, "restore(force=%d): %d item(s) applied", (int)force, applied);
     return applied;
 }

@@ -27,14 +27,6 @@ static int failures = 0;
     } while (0)
 
 int main(void) {
-    // ── history_rec_disk_size: 28-byte header + plaintext padded to the next
-    //    16-byte block, always at least one pad byte. ──────────────────────────
-    EXPECT(history_rec_disk_size(1) == 44, "len 1 -> %u", history_rec_disk_size(1));
-    EXPECT(history_rec_disk_size(15) == 44, "len 15 -> %u", history_rec_disk_size(15));
-    EXPECT(history_rec_disk_size(16) == 60, "len 16 -> %u", history_rec_disk_size(16));  // full extra block
-    EXPECT(history_rec_disk_size(17) == 60, "len 17 -> %u", history_rec_disk_size(17));
-    EXPECT(history_rec_disk_size(172) == 204, "len 172 -> %u", history_rec_disk_size(172));  // MAX_MSG_TEXT
-
     // ── history_trim_first_kept: keep the newest tail within cap ──────────────
     const uint32_t four[] = {44, 44, 44, 44};
 

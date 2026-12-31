@@ -17,10 +17,10 @@
 #include "esp_vfs_fat.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
-#include "history_trim.h"
 #include "locfs.h"
-#include "mc_aes.h"   // vendored AES-128 (mbedtls/aes.h is private in mbedtls 4.1)
 #include "mc_hmac.h"  // HMAC-SHA256 key derivation (mbedtls_md_hmac* removed in mbedtls 4.1)
+#include "mc_record.h"
+#include "nvs.h"
 #include "sd_pwr_ctrl.h"
 #include "sd_pwr_ctrl_by_on_chip_ldo.h"
 #include "sdmmc_cmd.h"
@@ -33,8 +33,9 @@
 #define MC_SDCARD_D2  41
 #define MC_SDCARD_D3  42
 
-#define SD_MOUNT_POINT    "/sd"
-#define HISTORY_REC_MAGIC "MCR1"
+#define SD_MOUNT_POINT "/sd"
+
+#define KEY_NS "mc_hist"
 
 // Fallback caps applied ONLY when running on the internal FAT store (locfd),
 // which is small and shared with the launcher's apps/icons. On an SD card
@@ -46,30 +47,21 @@
 
 static const char* TAG = "history";
 
-static bool              s_ready       = false;
-static const char*       s_status      = "off";
-static uint8_t           s_key[32]     = {0};
-static SemaphoreHandle_t s_mutex       = NULL;
-static sdmmc_card_t*     s_card        = NULL;
-static bool              s_on_internal = false;  // true when using locfd, not SD
-static bool              s_floor_hit   = false;  // rate-limit the "store full" warning
-static bool              s_hold        = false;  // keep unreadable logs (restore pending)
+static bool              s_ready          = false;
+static const char*       s_status         = "off";
+static uint8_t           s_legacy_key[32] = {0};  // MCR1, derived from the identity
+static uint8_t           s_key[32]        = {0};  // MCR2, random, kept in NVS
+static bool              s_have_key       = false;
+static SemaphoreHandle_t s_mutex          = NULL;
+static sdmmc_card_t*     s_card           = NULL;
+static bool              s_on_internal    = false;  // true when using locfd, not SD
+static bool              s_floor_hit      = false;  // rate-limit the "store full" warning
 
 // Base directory + the dm/ subdir built once at init, so the same code path
 // serves SD ("/sd/meshcore") and the internal FAT store ("/locfd/meshcore").
 static char s_root[32]   = {0};
 static char s_dm_dir[40] = {0};
 static char s_ch_dir[40] = {0};
-
-typedef struct __attribute__((packed)) {
-    uint8_t  magic[4];   // "MCR1"
-    uint16_t plain_len;  // 1..MAX_MSG_TEXT
-    uint8_t  flags;      // bit0 = is_mine
-    uint8_t  reserved;
-    uint32_t ts_unix;  // seconds since epoch (LE)
-    uint8_t  iv[16];
-} history_rec_hdr_t;  // 28 bytes
-_Static_assert(sizeof(history_rec_hdr_t) == HISTORY_REC_HDR_SIZE, "history header size drift");
 
 #if ESP_IDF_VERSION_MAJOR >= 6
 // ESP-IDF 6: ESP-Hosted (slot 1, P4<->C6 link) already owns the shared SDMMC
@@ -135,6 +127,33 @@ static void set_root(const char* base, bool internal) {
     s_on_internal = internal;
 }
 
+static bool store_key(const uint8_t key[32]) {
+    nvs_handle_t h;
+    if (nvs_open(KEY_NS, NVS_READWRITE, &h) != ESP_OK) return false;
+    bool ok = nvs_set_blob(h, "key", key, 32) == ESP_OK && nvs_commit(h) == ESP_OK;
+    nvs_close(h);
+    return ok;
+}
+
+// Load the chat key, creating it on first use. A key that cannot be persisted
+// is not used: records written with it would be lost at the next boot.
+static void load_key(void) {
+    nvs_handle_t h;
+    esp_err_t    e   = nvs_open(KEY_NS, NVS_READONLY, &h);
+    size_t       len = sizeof(s_key);
+    if (e == ESP_OK) {
+        e = nvs_get_blob(h, "key", s_key, &len);
+        nvs_close(h);
+    }
+    if (e == ESP_OK && len == sizeof(s_key)) {
+        s_have_key = true;
+    } else if (e == ESP_ERR_NVS_NOT_FOUND) {  // a read error must not replace it
+        esp_fill_random(s_key, sizeof(s_key));
+        s_have_key = store_key(s_key);
+    }
+    if (!s_have_key) ESP_LOGE(TAG, "no chat key: new messages are not saved");
+}
+
 void history_init(const uint8_t prv_key[32]) {
     s_mutex = xSemaphoreCreateMutex();
 
@@ -161,16 +180,25 @@ void history_init(const uint8_t prv_key[32]) {
     mkdir(s_ch_dir, 0775);
 
     history_rekey(prv_key);
+    load_key();
 
     s_ready = true;
 }
 
 void history_rekey(const uint8_t prv_key[32]) {
-    mc_hmac_sha256(prv_key, 32, (const uint8_t*)"mc-history-v1", 13, s_key);
+    mc_hmac_sha256(prv_key, 32, (const uint8_t*)"mc-history-v1", 13, s_legacy_key);
 }
 
-void history_hold_unreadable(bool hold) {
-    s_hold = hold;
+bool history_export_key(uint8_t out[32]) {
+    if (s_have_key) memcpy(out, s_key, 32);
+    return s_have_key;
+}
+
+bool history_import_key(const uint8_t key[32]) {
+    if (!store_key(key)) return false;
+    memcpy(s_key, key, 32);
+    s_have_key = true;
+    return true;
 }
 
 const char* history_root(void) {
@@ -219,12 +247,13 @@ static void trim_file_to_cap(const char* path, uint32_t cap) {
     long cut       = 0;                        // byte offset to keep from
     long here      = 0;
     while (1) {
-        history_rec_hdr_t hdr;
+        uint8_t  hdr[MC_RECORD_HDR_LEN];
+        uint16_t plain_len = 0;
         if (fseek(f, here, SEEK_SET) != 0) break;
-        if (fread(&hdr, sizeof(hdr), 1, f) != 1) break;
-        if (memcmp(hdr.magic, HISTORY_REC_MAGIC, 4) != 0 || hdr.plain_len == 0 || hdr.plain_len > MAX_MSG_TEXT)
-            break;  // corrupt tail — leave the file for load_impl's self-heal
-        long next = here + (long)history_rec_disk_size(hdr.plain_len);
+        if (fread(hdr, sizeof(hdr), 1, f) != 1) break;
+        int version = mc_record_parse_header(hdr, MAX_MSG_TEXT, &plain_len);
+        if (!version) break;  // corrupt tail — leave the file for load_impl's self-heal
+        long next = here + (long)(sizeof(hdr) + mc_record_body_size(version, plain_len));
         cut       = here;                // keep-from candidate (also handles "keep newest")
         if (here >= threshold) break;    // retaining from here already fits the cap
         if (next >= (long)total) break;  // last record — keep it even if oversized
@@ -267,7 +296,7 @@ static void trim_file_to_cap(const char* path, uint32_t cap) {
 }
 
 static void append_impl(const char* path, const char* text, bool is_mine, uint32_t cap) {
-    if (!s_ready || text == NULL) return;
+    if (!s_ready || !s_have_key || text == NULL) return;
     int N = (int)strnlen(text, MAX_MSG_TEXT);
     if (N <= 0) return;
 
@@ -285,26 +314,16 @@ static void append_impl(const char* path, const char* text, bool is_mine, uint32
     }
     s_floor_hit = false;
 
-    history_rec_hdr_t hdr;
-    memcpy(hdr.magic, HISTORY_REC_MAGIC, 4);
-    hdr.plain_len = (uint16_t)N;
-    hdr.flags     = is_mine ? 0x01 : 0x00;
-    hdr.reserved  = 0;
-    hdr.ts_unix   = (uint32_t)time(NULL);
-    esp_fill_random(hdr.iv, 16);
-
-    int     padded = ((N + 16) / 16) * 16;
-    uint8_t pt[MAX_MSG_TEXT + 32];
-    memcpy(pt, text, N);
-    uint8_t pad = (uint8_t)(padded - N);
-    for (int i = N; i < padded; i++) pt[i] = pad;
-
-    uint8_t  ct[MAX_MSG_TEXT + 32];
-    mc_aes_t aes;
-    mc_aes128_init(&aes, s_key);
-    // mc_aes128_cbc_* does not mutate the IV, so hdr.iv (written to the record
-    // header) stays the original — no throwaway copy needed.
-    mc_aes128_cbc_encrypt(&aes, hdr.iv, padded, pt, ct);
+    uint8_t iv[16];
+    esp_fill_random(iv, sizeof(iv));
+    uint8_t rec[MC_RECORD_HDR_LEN + MC_RECORD_MAX_BODY(MAX_MSG_TEXT)];
+    size_t  size = mc_record_seal(s_key, iv, (uint32_t)time(NULL), is_mine ? 0x01 : 0x00, (const uint8_t*)text,
+                                  (uint16_t)N, rec, sizeof(rec));
+    if (!size) {
+        ESP_LOGW(TAG, "append(%s): encryption failed", path);
+        xSemaphoreGive(s_mutex);
+        return;
+    }
 
     // A half-written record makes load_impl read its leftovers as the next
     // header, which stops the load for good. Roll back to this length instead.
@@ -313,7 +332,7 @@ static void append_impl(const char* path, const char* text, bool is_mine, uint32
 
     FILE* f = fopen(path, "ab");
     if (f) {
-        bool ok = fwrite(&hdr, sizeof(hdr), 1, f) == 1 && fwrite(ct, padded, 1, f) == 1;
+        bool ok = fwrite(rec, size, 1, f) == 1;
         if (fclose(f) != 0) ok = false;
         if (!ok) {
             ESP_LOGW(TAG, "append(%s): short write, rolling back", path);
@@ -337,68 +356,48 @@ static void load_impl(const char* path, history_ring_add_fn add) {
     }
 
     int  loaded   = 0;
-    bool fatal    = false;
-    long good_end = 0;  // offset just past the last record that parsed cleanly
+    int  skipped  = 0;
+    bool corrupt  = false;
+    long good_end = 0;  // offset just past the last record with a valid header and full body
     while (1) {
-        history_rec_hdr_t hdr;
-        if (fread(&hdr, sizeof(hdr), 1, f) != 1) break;
-        if (memcmp(hdr.magic, HISTORY_REC_MAGIC, 4) != 0) {
-            ESP_LOGW(TAG, "(%s): bad magic at rec %d — stop", path, loaded);
-            fatal = true;
+        uint8_t  hdr[MC_RECORD_HDR_LEN];
+        uint16_t plain_len = 0;
+        if (fread(hdr, sizeof(hdr), 1, f) != 1) break;
+        int version = mc_record_parse_header(hdr, MAX_MSG_TEXT, &plain_len);
+        if (!version) {
+            corrupt = true;
             break;
         }
-        if (hdr.plain_len == 0 || hdr.plain_len > MAX_MSG_TEXT) {
-            ESP_LOGW(TAG, "(%s): bad len %u at rec %d — stop", path, hdr.plain_len, loaded);
-            fatal = true;
-            break;
-        }
-        int     padded = ((hdr.plain_len + 16) / 16) * 16;
-        uint8_t ct[MAX_MSG_TEXT + 32];
-        if (fread(ct, padded, 1, f) != 1) break;
-
-        uint8_t  pt[MAX_MSG_TEXT + 32];
-        mc_aes_t aes;
-        mc_aes128_init(&aes, s_key);
-        mc_aes128_cbc_decrypt(&aes, hdr.iv, padded, ct, pt);
-
-        uint8_t pad = pt[padded - 1];
-        if (pad == 0 || pad > 16 || (padded - pad) != hdr.plain_len) {
-            ESP_LOGW(TAG, "(%s): decrypt mismatch at rec %d — stop", path, loaded);
-            fatal = true;
-            break;
-        }
-        int N = hdr.plain_len;
-
-        char text[MAX_MSG_TEXT + 1];
-        memcpy(text, pt, N);
-        text[N] = '\0';
-
-        add(text, (hdr.flags & 0x01) != 0);
-        loaded++;
+        uint8_t body[MC_RECORD_MAX_BODY(MAX_MSG_TEXT)];
+        if (fread(body, mc_record_body_size(version, plain_len), 1, f) != 1) break;
         good_end = ftell(f);
+
+        // A record we cannot decrypt is skipped and kept: its key may return
+        // with a backup restore.
+        uint8_t pt[MC_RECORD_MAX_BODY(MAX_MSG_TEXT) + 1];
+        if (!mc_record_open(s_legacy_key, s_have_key ? s_key : NULL, hdr, body, pt)) {
+            skipped++;
+            continue;
+        }
+        pt[plain_len] = '\0';
+        add((const char*)pt, (hdr[6] & 0x01) != 0);
+        loaded++;
     }
     fclose(f);
 
-    // An encrypted backup still has to be restored: these logs may belong to
-    // the identity inside it, so touch nothing.
-    if (fatal && s_hold) {
-        xSemaphoreGive(s_mutex);
-        return;
-    }
-
-    // Self-heal: a file that cannot be parsed at all (likely written with a
-    // previous identity key) blocks all future loads. Wipe it so the next
-    // append starts a fresh log under the current key.
-    if (fatal && loaded == 0) {
-        ESP_LOGW(TAG, "(%s): unreadable from start — removing stale file", path);
-        remove(path);
-    } else if (fatal && good_end > 0) {
-        // Left in place, the bad record would stop every future load too.
-        ESP_LOGW(TAG, "(%s): keeping %d good record(s), dropping the tail", path, loaded);
+    // Self-heal: a damaged header hides everything appended after it.
+    if (corrupt && good_end > 0) {
+        ESP_LOGW(TAG, "(%s): damaged record, dropping the tail", path);
         truncate(path, good_end);
+    } else if (corrupt) {
+        char bad[80];
+        snprintf(bad, sizeof(bad), "%s.bad", path);
+        ESP_LOGW(TAG, "(%s): unreadable from start, moved to .bad", path);
+        remove(bad);
+        rename(path, bad);
     }
 
-    ESP_LOGI(TAG, "load(%s): %d record(s) restored", path, loaded);
+    ESP_LOGI(TAG, "load(%s): %d record(s) restored, %d not decryptable", path, loaded, skipped);
     xSemaphoreGive(s_mutex);
 }
 

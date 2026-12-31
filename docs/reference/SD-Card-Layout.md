@@ -27,82 +27,44 @@ With `MAX_CONTACTS = 16` the 64-bit prefix collision risk is negligible.
 
 ## Record format
 
-Each record on disk:
+Each record is a 28-byte header followed by the encrypted text. The layout and
+both formats are defined in `components/mc_crypto/mc_record.h`.
 
 ```c
-struct __attribute__((packed)) history_rec_hdr_t {
-    uint8_t  magic[4];      // "MCR1"
-    uint16_t plain_len;     // 1 .. MAX_MSG_TEXT
-    uint8_t  flags;         // bit 0 = is_mine
-    uint8_t  reserved;
-    uint32_t ts_unix;       // seconds, little-endian
-    uint8_t  iv[16];        // random IV for this record
-};                          // 28 bytes
-uint8_t ciphertext[ ceil(plain_len, 16) ];  // AES-128-CBC, PKCS#7
+uint8_t  magic[4];      // "MCR2", or "MCR1" from older versions
+uint16_t plain_len;     // 1 .. MAX_MSG_TEXT
+uint8_t  flags;         // bit 0 = is_mine
+uint8_t  reserved;
+uint32_t ts_unix;       // seconds, little-endian
+uint8_t  iv[16];        // random per record
 ```
 
 ## Encryption
 
-- **Cipher**: AES-128-CBC with PKCS#7 padding.
-- **Key derivation**: at `history_init(prv_key)`,
-  `key = HMAC-SHA256(prv_key, "mc-history-v1")[0:16]` (mbedTLS
-  `mbedtls_md_hmac`).
-- **IV**: 16 bytes from `esp_fill_random`, persisted in the header per
-  record. No IV reuse across records.
+- **MCR2** (written now): AES-256-GCM. The header is authenticated; the first
+  12 bytes of `iv` are the nonce and a 16-byte tag follows the ciphertext.
+  The key is 32 random bytes in NVS (`mc_hist` / `key`), independent of the
+  identity, and is included in the sealed backup.
+- **MCR1** (read only): AES-128-CBC with a key derived from the identity,
+  `HMAC-SHA256(prv_key, "mc-history-v1")[0:16]`. Old records are not converted,
+  so they stay as strong as the identity key.
 
-The history key is therefore derived from the Ed25519 *identity* private
-key. Wiping NVS regenerates the identity → previous on-disk records become
-unreadable (see "Self-heal" below).
+After an NVS wipe, `MCR2` records are readable again only after restoring a
+sealed backup. Without a passphrase they are lost. Do not downgrade: older
+firmware does not know `MCR2` and removes such a log.
 
 ## Append path
 
-`history_append_dm(peer_pub, text, is_mine)` and
-`history_append_channel(text, is_mine)` both:
-
-1. Take the `s_mutex` (history lock).
-2. Compose the 28-byte header (magic, length, flags, current Unix time,
-   random IV).
-3. PKCS#7-pad and AES-CBC encrypt.
-4. `fopen(path, "ab")` + `fwrite(hdr) + fwrite(ct)` + `fclose`.
-
-The write is fsync'd by `fclose` semantics on the FAT driver. Power loss
-mid-write loses at most the in-flight record.
+`history_append_dm` / `history_append_channel` take `s_mutex`, seal one `MCR2`
+record and append it. A short write is rolled back. Nothing is written if the
+chat key could not be loaded or stored.
 
 ## Load path
 
-`history_load_dm(peer_pub, add)` and `history_load_channel(add)` read
-sequentially from start of file. For each record:
-
-- Verify magic bytes (`"MCR1"`).
-- Verify `plain_len` in range.
-- Read ciphertext, decrypt, verify PKCS#7 padding matches `plain_len`.
-- Call the `add` callback with `text` and `is_mine`.
-
-If a record fails the magic / length / padding checks the loop stops
-(`break`). Records before the failure are still loaded.
-
-## Self-heal on identity change
-
-When the load loop bails out **at record 0** with a fatal error
-(`bad magic` / `bad len` / `decrypt mismatch`), the entire file is removed:
-
-```c
-if (fatal && loaded == 0) {
-    ESP_LOGW(TAG, "(%s): unreadable from start — removing stale file", path);
-    remove(path);
-}
-```
-
-This recovers automatically from "identity key changed" (e.g. after a full
-NVS erase or partition table flash) — the next append starts a fresh log
-under the new key instead of being shadowed forever by an unreadable old
-log.
-
-If only the *tail* of a file is corrupt, the good prefix is loaded and the
-bad tail is left in place; subsequent appends will simply be added beyond
-the corruption and only the bad records (and everything after them) are
-lost on the next load. This is intentional — we avoid destroying readable
-history on a single bit flip.
+Records are read from the start of the file. A record that does not decrypt is
+skipped and kept, because its key may return with a restore. Only a damaged
+header ends the walk: the tail is truncated, or the file is renamed to `.bad`
+if nothing before it is usable.
 
 ## Config backup
 

@@ -41,7 +41,8 @@ size_t backup_encode(const backup_data_t* d, uint8_t* buf, size_t cap) {
 
     size_t need = BACKUP_HDR_LEN + 1 + (size_t)d->n_channels * (BACKUP_CH_NAME_LEN + BACKUP_SECRET_LEN) + 1 +
                   (size_t)d->n_contacts * (BACKUP_PUB_LEN + BACKUP_ALIAS_LEN + 1) + 1 +
-                  (d->have_identity ? BACKUP_SEED_LEN : 0) + 1 + d->radio_len + 1 + (d->have_location ? 8 : 0);
+                  (d->have_identity ? BACKUP_SEED_LEN : 0) + 1 + d->radio_len + 1 + (d->have_location ? 8 : 0) + 1 +
+                  (d->have_history_key ? BACKUP_SEED_LEN : 0);
     if (cap < need) return 0;
 
     memset(buf, 0, need);
@@ -85,6 +86,12 @@ size_t backup_encode(const backup_data_t* d, uint8_t* buf, size_t cap) {
         put_u32(buf + o, (uint32_t)d->lon_e6);
         o += 4;
     }
+    // version-3 tail
+    buf[o++] = d->have_history_key ? 1 : 0;
+    if (d->have_history_key) {
+        memcpy(buf + o, d->history_key, BACKUP_SEED_LEN);
+        o += BACKUP_SEED_LEN;
+    }
 
     put_u32(buf + 8, backup_crc32(buf + BACKUP_HDR_LEN, o - BACKUP_HDR_LEN));
     return o;
@@ -95,7 +102,7 @@ int backup_decode(const uint8_t* buf, size_t len, backup_data_t* out) {
     if (len < BACKUP_HDR_LEN + 2) return BACKUP_ERR_SHORT;  // header + both count bytes minimum
     if (memcmp(buf, BACKUP_MAGIC, 4) != 0) return BACKUP_ERR_MAGIC;
     uint16_t ver = get_u16(buf + 4);
-    if (ver != 1 && ver != 2) return BACKUP_ERR_VERSION;
+    if (ver < 1 || ver > BACKUP_VERSION) return BACKUP_ERR_VERSION;
     if (backup_crc32(buf + BACKUP_HDR_LEN, len - BACKUP_HDR_LEN) != get_u32(buf + 8)) return BACKUP_ERR_CRC;
 
     memset(out, 0, sizeof(*out));
@@ -151,6 +158,12 @@ int backup_decode(const uint8_t* buf, size_t len, backup_data_t* out) {
         o           += 4;
         out->lon_e6  = (int32_t)get_u32(buf + o);
         o           += 4;
+    }
+    if (ver == 2 || o >= len) return BACKUP_OK;
+    out->have_history_key = buf[o++] ? 1 : 0;
+    if (out->have_history_key) {
+        if (o + BACKUP_SEED_LEN > len) return BACKUP_ERR_RANGE;
+        memcpy(out->history_key, buf + o, BACKUP_SEED_LEN);
     }
     return BACKUP_OK;
 }
